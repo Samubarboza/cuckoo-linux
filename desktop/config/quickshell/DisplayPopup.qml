@@ -106,7 +106,7 @@ BarPopup {
   }
   function applyScale(screen, scaleParts) {
     if (applyProc.running) return;
-    applyProc.command = ["hyprctl", "keyword", "monitor", screen.rule + ", preferred, auto, " + scaleValue(scaleParts)];
+    applyProc.command = ["hyprctl", "eval", "hl.monitor({ output = " + JSON.stringify(screen.rule) + ", mode = \"preferred\", position = \"auto\", scale = " + scaleValue(scaleParts) + " })"];
     applyProc.running = true;
     markScale(screen.rule, scaleValue(scaleParts));
     saveScale(screen.rule, scaleValue(scaleParts));

@@ -18,7 +18,7 @@ PanelWindow {
   readonly property var powerActions: [
     { id: "suspend", command: ["systemctl", "suspend"], iconBackground: Theme.accentSoft },
     { id: "lock", command: ["loginctl", "lock-session"], iconBackground: Theme.accentSoft },
-    { id: "logout", command: ["hyprctl", "dispatch", "exit"], iconBackground: Theme.accentSoft },
+    { id: "logout", command: ["hyprctl", "dispatch", "hl.dsp.exit()"], iconBackground: Theme.accentSoft },
     { id: "reboot", command: ["systemctl", "reboot"], iconBackground: Theme.selected },
     { id: "shutdown", command: ["systemctl", "poweroff"], iconBackground: Theme.redSoft, danger: true }
   ]

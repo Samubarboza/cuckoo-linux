@@ -99,12 +99,12 @@ Column {
   // While dragging, only Hyprland changes, so the windows follow the mouse and nothing is saved
   function previewBorderSize(size) {
     borderSize = size;
-    Quickshell.execDetached(["hyprctl", "keyword", "general:border_size", String(size)]);
+    Quickshell.execDetached(["hyprctl", "eval", "hl.config({ general = { border_size = " + size + " } })"]);
   }
 
   function previewRounding(size) {
     rounding = size;
-    Quickshell.execDetached(["hyprctl", "keyword", "decoration:rounding", String(size)]);
+    Quickshell.execDetached(["hyprctl", "eval", "hl.config({ decoration = { rounding = " + size + " } })"]);
   }
 
   // On release, one save
