@@ -13,10 +13,11 @@
 #   cuckoo-theme fonts                 print the fonts and styles that set accepts, as json
 #   cuckoo-theme terminal-fonts        the same, only the monospace fonts
 #   cuckoo-theme cursors               print the cursor themes that set accepts, as json
+#   cuckoo-theme wallpapers            print the wallpapers that set accepts, as json
 
 set -euo pipefail
 
-usage="Usage: cuckoo-theme generate | apply | set <key> <value> [<key> <value>...] | reset | fonts | terminal-fonts | cursors"
+usage="Usage: cuckoo-theme generate | apply | set <key> <value> [<key> <value>...] | reset | fonts | terminal-fonts | cursors | wallpapers"
 
 default_theme_file="/usr/share/cuckoo/theme.json"
 user_config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}"
@@ -32,6 +33,12 @@ font_name_pattern='^[A-Za-z0-9 ._-]+$'
 cursor_name_pattern='^[A-Za-z0-9][A-Za-z0-9._-]*$'
 # Where the cursor themes live, the user folders first
 cursor_icon_dirs=("${XDG_DATA_HOME:-${HOME}/.local/share}/icons" "${HOME}/.icons" /usr/share/icons)
+# swaybg always shows this link, so a new wallpaper only changes where it points
+wallpaper_link="${output_dir}/wallpaper"
+wallpaper_changed=false
+# hypridle reads its file only at start, so a new file needs a new hypridle
+idle_file="${output_dir}/hypridle.conf"
+idle_changed=false
 
 # The final value of each key, in the order of the default theme file, and its default value
 declare -A theme=()
@@ -79,6 +86,11 @@ is_installed_cursor() {
   return 1
 }
 
+# A full path to a png, jpg or webp file that can be read
+is_wallpaper() {
+  [[ "$1" == /* && "$1" != *$'\n'* && "${1,,}" =~ \.(png|jpe?g|webp)$ && -f "$1" && -r "$1" ]]
+}
+
 # The style is checked against the font already chosen, so the font must come first
 is_valid_value() {
   local key="$1" value="$2"
@@ -88,11 +100,14 @@ is_valid_value() {
     border_size) is_whole_number_between "${value}" 0 10 ;;
     rounding) is_whole_number_between "${value}" 0 30 ;;
     cursor_size) is_whole_number_between "${value}" 16 48 ;;
+    # Minutes, 0 is never
+    lock_after | suspend_after) is_whole_number_between "${value}" 0 240 ;;
     window_opacity | inactive_window_opacity) is_opacity "${value}" ;;
     font | terminal_font) is_installed_font "${value}" ;;
     font_style) is_installed_font_style "${theme[font]}" "${value}" ;;
     terminal_font_style) is_installed_font_style "${theme[terminal_font]}" "${value}" ;;
     cursor) is_installed_cursor "${value}" ;;
+    wallpaper) is_wallpaper "${value}" ;;
     *) return 1 ;;
   esac
 }
@@ -155,6 +170,16 @@ write_file() {
     fail "Could not write '${target_file}'."
   fi
   mv -f -- "${temporary_file}" "${target_file}"
+}
+
+# The same way for the wallpaper link: a temporary link and then mv
+point_wallpaper_link() {
+  local wallpaper_file="$1" temporary_link="${wallpaper_link}.$$"
+  [[ "$(readlink -- "${wallpaper_link}")" != "${wallpaper_file}" ]] || return 0
+
+  ln -sfn -- "${wallpaper_file}" "${temporary_link}" || fail "Could not link the wallpaper."
+  mv -fT -- "${temporary_link}" "${wallpaper_link}"
+  wallpaper_changed=true
 }
 
 # The border, corners, opacity and cursor. hyprland.lua loads it after the Cuckoo window style.
@@ -315,8 +340,57 @@ make_hyprlock_config() {
 EOF
 }
 
+# Lock, screen off and suspend, after the minutes of the theme. A time of 0 leaves its step out.
+make_hypridle_config() {
+  local lock_seconds=$((10#${theme[lock_after]} * 60))
+  local suspend_seconds=$((10#${theme[suspend_after]} * 60))
+
+  cat <<EOF
+# Made by cuckoo-theme, changes here are lost. Use cuckoo-theme set.
+
+general {
+    # Open the lock screen only if it is not open yet
+    lock_cmd = pidof hyprlock || hyprlock
+    # Lock before every sleep: the lid, the idle timer or a manual suspend
+    before_sleep_cmd = loginctl lock-session
+    # Turn the screen on after sleep, so one key is enough
+    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+    # Wait for the lock screen before sleep, so the desktop never shows when the lid opens
+    inhibit_sleep = 3
+}
+EOF
+  if ((lock_seconds > 0)); then
+    cat <<EOF
+
+# Lock the screen
+listener {
+    timeout = ${lock_seconds}
+    on-timeout = loginctl lock-session
+}
+
+# 30 s later: turn the screen off, and on again with any key or mouse move
+listener {
+    timeout = $((lock_seconds + 30))
+    on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
+    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+}
+EOF
+  fi
+  if ((suspend_seconds > 0)); then
+    cat <<EOF
+
+# Suspend, the lock comes first by before_sleep_cmd
+listener {
+    timeout = ${suspend_seconds}
+    on-timeout = systemctl suspend
+}
+EOF
+  fi
+}
+
 generate_theme() {
   local theme_json hyprland_config gtk_css qt_palette qt_config swaync_css alacritty_config hyprlock_config
+  local hypridle_config
 
   load_theme
   theme_json="$(theme_as_json)"
@@ -327,6 +401,7 @@ generate_theme() {
   swaync_css="$(make_swaync_css)"
   alacritty_config="$(make_alacritty_config)"
   hyprlock_config="$(make_hyprlock_config)"
+  hypridle_config="$(make_hypridle_config)"
 
   install -d -m 0755 -- "${output_dir}" "${qt_config_dir}"
   write_file "${output_dir}/theme.json" "${theme_json}"
@@ -337,6 +412,11 @@ generate_theme() {
   write_file "${output_dir}/swaync.css" "${swaync_css}"
   write_file "${output_dir}/alacritty.toml" "${alacritty_config}"
   write_file "${output_dir}/hyprlock.conf" "${hyprlock_config}"
+  if [[ ! -f "${idle_file}" || "$(<"${idle_file}")" != "${hypridle_config}" ]]; then
+    write_file "${idle_file}" "${hypridle_config}"
+    idle_changed=true
+  fi
+  point_wallpaper_link "${theme[wallpaper]}"
 }
 
 # A default value goes back to the system default, so a later change in the package still reaches the user
@@ -359,6 +439,23 @@ update_gsettings() {
   set_or_reset_gsetting cursor-size "${theme[cursor_size]}" "${default_theme_values[cursor_size]}"
 }
 
+# The new swaybg starts before the old one stops, so the screen never goes black.
+# It must not keep the theme lock, or the next change would wait forever.
+restart_wallpaper() {
+  local old_wallpaper_pids
+  old_wallpaper_pids="$(pgrep -x swaybg || true)"
+
+  setsid -f swaybg --image "${wallpaper_link}" --mode fill </dev/null &>/dev/null {theme_lock_fd}>&-
+  sleep 0.5
+  [[ -z "${old_wallpaper_pids}" ]] || xargs kill <<<"${old_wallpaper_pids}"
+}
+
+# The same for hypridle: it must not keep the theme lock
+restart_idle() {
+  pkill -x -u "${UID}" hypridle || true
+  setsid -f hypridle --config "${idle_file}" </dev/null &>/dev/null {theme_lock_fd}>&-
+}
+
 # Outside a running Hyprland there is nothing to reload. A failed reload is not fatal:
 # the files are already written and the next start uses them.
 reload_programs() {
@@ -369,6 +466,12 @@ reload_programs() {
     || warn "Hyprland could not change the cursor."
   update_gsettings || warn "Could not save the font and the cursor in gsettings."
   swaync-client --reload-css >/dev/null || warn "The notifications could not reload the theme."
+  if [[ "${wallpaper_changed}" == true ]]; then
+    restart_wallpaper || warn "The wallpaper could not change."
+  fi
+  if [[ "${idle_changed}" == true ]]; then
+    restart_idle || warn "The lock and suspend times could not change."
+  fi
 }
 
 apply_theme() {
@@ -431,6 +534,26 @@ list_fonts() {
         })'
 }
 
+# The wallpapers that set accepts, as json: the system ones first, then the pictures of the user.
+# Only the top of the pictures folder, so a big folder never makes the list slow.
+list_wallpapers() {
+  local pictures_dir wallpaper_file
+  pictures_dir="$(xdg-user-dir PICTURES 2>/dev/null || printf '%s' "${HOME}/Pictures")"
+
+  {
+    if [[ -d /usr/share/backgrounds ]]; then
+      find /usr/share/backgrounds -mindepth 1 -maxdepth 2 -type f -print0 | sort -z
+    fi
+    if [[ -d "${pictures_dir}" && "${pictures_dir}" != "${HOME}" ]]; then
+      find "${pictures_dir}" -mindepth 1 -maxdepth 1 -type f -print0 | sort -z
+    fi
+  } | while IFS= read -r -d '' wallpaper_file; do
+    if is_wallpaper "${wallpaper_file}"; then
+      printf '%s\n' "${wallpaper_file}"
+    fi
+  done | jq -R -s -c 'split("\n") | map(select(length > 0))'
+}
+
 # The cursor themes that set accepts, as json, with the name from their index.theme.
 # A theme in a user folder wins over the same theme in the system.
 list_cursors() {
@@ -457,10 +580,9 @@ list_cursors() {
 # One change at a time, so two quick changes never write the user file at the same time.
 # The lock is freed when the script ends.
 lock_theme() {
-  local lock_fd
   install -d -m 0755 -- "${config_dir}"
-  exec {lock_fd}>"${config_dir}/theme.lock"
-  flock "${lock_fd}"
+  exec {theme_lock_fd}>"${config_dir}/theme.lock"
+  flock "${theme_lock_fd}"
 }
 
 lock_theme
@@ -477,5 +599,6 @@ case "${1:-} $#" in
   "fonts 1") list_fonts ":lang=en" ;;
   "terminal-fonts 1") list_fonts ":spacing=mono:lang=en" ;;
   "cursors 1") list_cursors ;;
+  "wallpapers 1") list_wallpapers ;;
   *) fail "${usage}" ;;
 esac

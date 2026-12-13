@@ -27,6 +27,10 @@ Singleton {
       property int rounding: -1
       property string cursor
       property int cursor_size
+      property string wallpaper
+      // -1 until the file is read, because 0 is a real value: never
+      property int lock_after: -1
+      property int suspend_after: -1
     }
   }
   FileView {
@@ -45,6 +49,9 @@ Singleton {
       property int rounding
       property string cursor
       property int cursor_size
+      property string wallpaper
+      property int lock_after
+      property int suspend_after
     }
   }
 
@@ -106,6 +113,13 @@ Singleton {
   // Mouse cursor, from the theme. Hyprland draws it, the theme panel shows it
   readonly property string cursorTheme: chosenTheme.cursor || defaultTheme.cursor
   readonly property int cursorSize: chosenTheme.cursor_size || defaultTheme.cursor_size
+
+  // Wallpaper, from the theme. swaybg draws it, the theme panel shows it
+  readonly property string wallpaper: chosenTheme.wallpaper || defaultTheme.wallpaper
+
+  // Minutes without use before the lock and the suspend, from the theme. 0 is never. hypridle uses them
+  readonly property int lockAfter: chosenTheme.lock_after >= 0 ? chosenTheme.lock_after : defaultTheme.lock_after
+  readonly property int suspendAfter: chosenTheme.suspend_after >= 0 ? chosenTheme.suspend_after : defaultTheme.suspend_after
 
   // App launcher
   readonly property int launcherRadius: 18
