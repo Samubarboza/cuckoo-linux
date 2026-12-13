@@ -7,7 +7,7 @@ import QtQuick
 BarPopup {
   id: root
   readonly property var device: UPower.displayDevice
-  readonly property int level: device ? Math.round(device.percentage) : 0
+  readonly property int level: device ? Math.round(device.percentage * 100) : 0
   readonly property bool charging: device && device.state === UPowerDeviceState.Charging
   property bool profilesRunning: false
 

@@ -63,9 +63,9 @@ Column {
   // While dragging, only Hyprland changes, so the windows follow the mouse and nothing is saved
   function previewOpacity(percent) {
     opacityPercent = percent;
-    Quickshell.execDetached(["hyprctl", "--batch",
-      "keyword decoration:active_opacity " + opacityText(percent)
-      + " ; keyword decoration:inactive_opacity " + opacityText(percent - inactiveGapPercent)]);
+    Quickshell.execDetached(["hyprctl", "eval",
+      "hl.config({ decoration = { active_opacity = " + opacityText(percent)
+      + ", inactive_opacity = " + opacityText(percent - inactiveGapPercent) + " } })"]);
   }
 
   // On release, one save: cuckoo-theme applies it to the windows, the cards and the notifications

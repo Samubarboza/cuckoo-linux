@@ -6,7 +6,7 @@ BarItem {
   id: root
   readonly property var device: UPower.displayDevice
   readonly property bool present: device && device.isLaptopBattery && device.isPresent
-  readonly property int level: present ? Math.round(device.percentage) : 0
+  readonly property int level: present ? Math.round(device.percentage * 100) : 0
   readonly property bool charging: present && device.state === UPowerDeviceState.Charging
   visible: present
   minWidth: 58
@@ -22,7 +22,15 @@ BarItem {
     }
     Text {
       anchors.verticalCenter: parent.verticalCenter
-      text: root.charging ? String.fromCodePoint(0xf0e7) + " " + String.fromCodePoint(0xf240) : root.iconGlyph()
+      visible: root.charging
+      text: String.fromCodePoint(0xf0e7)
+      color: root.iconColor()
+      font.family: Theme.iconFont
+      font.pixelSize: Theme.fontSize - 5
+    }
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      text: root.charging ? String.fromCodePoint(0xf240) : root.iconGlyph()
       color: root.iconColor()
       font.family: Theme.iconFont
       font.pixelSize: Theme.fontSize + 3
