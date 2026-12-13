@@ -42,8 +42,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("swaync")
     -- The bar and its popups, all in one
     hl.exec_cmd("quickshell")
-    -- Locks the screen when idle and before sleep (hypridle.conf)
-    hl.exec_cmd("hypridle")
+    -- Locks the screen when idle and before sleep, after the times chosen in the theme (made by cuckoo-theme)
+    hl.exec_cmd("hypridle --config " .. home_directory .. "/.config/cuckoo/theme/hypridle.conf")
     -- The home folders (Pictures, Downloads...), named in the user language
     hl.exec_cmd("xdg-user-dirs-update")
 end)
