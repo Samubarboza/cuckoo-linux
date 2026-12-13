@@ -4,19 +4,20 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
 
-// App launcher: a search box and a grid of the installed apps, in the middle of the screen.
+// App launcher: a search box, the categories and a grid of the installed apps, in the middle of the screen.
 PanelWindow {
   id: root
 
-  readonly property int columns: 7
+  readonly property int columns: 6
   readonly property int rows: 5
   readonly property int iconSize: 56
+  readonly property int categoryListWidth: 180
   property bool shown: false
   property string query: ""
   readonly property var installedApps: DesktopEntries.applications.values
     .filter(entry => !entry.noDisplay)
     .sort((a, b) => a.name.localeCompare(b.name))
-  readonly property var foundApps: installedApps.filter(entry => entry.name.toLowerCase().includes(query.toLowerCase()))
+  readonly property var foundApps: installedApps.filter(entry => isInSelectedCategory(entry) && entry.name.toLowerCase().includes(query.toLowerCase()))
 
   implicitWidth: screen ? Math.round(screen.width * 0.7) : 900
   implicitHeight: content.implicitHeight + 48
@@ -81,8 +82,10 @@ PanelWindow {
             width: parent.width - searchIcon.width - parent.spacing
             color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 14
             clip: true
+            // The search looks in all the apps
             onTextChanged: {
               root.query = text;
+              if (text) categoryList.selectedIndex = 0;
               grid.currentIndex = 0;
             }
             Keys.onPressed: function (event) { root.handleKey(event); }
@@ -96,64 +99,82 @@ PanelWindow {
         }
       }
 
-      Item {
+      Row {
         width: parent.width
         height: grid.cellHeight * root.rows
+        spacing: 16
 
-        GridView {
-          id: grid
-          anchors.fill: parent
-          cellWidth: width / root.columns
-          cellHeight: root.iconSize + 54
-          model: root.foundApps
-          keyNavigationWraps: true
-          boundsBehavior: Flickable.StopAtBounds
-          clip: true
-
-          delegate: Item {
-            required property var modelData
-            required property int index
-            readonly property bool selected: index === grid.currentIndex
-            width: grid.cellWidth
-            height: grid.cellHeight
-
-            Rectangle {
-              anchors.fill: parent
-              anchors.margins: 5
-              radius: Theme.launcherCellRadius
-              color: selected ? Theme.hover : "transparent"
-              border.width: selected ? 1 : 0
-              border.color: Theme.line
-
-              Column {
-                anchors.centerIn: parent
-                width: parent.width - 12
-                spacing: 8
-                IconImage {
-                  anchors.horizontalCenter: parent.horizontalCenter
-                  implicitSize: root.iconSize
-                  source: root.iconFor(modelData)
-                }
-                Text {
-                  width: parent.width
-                  horizontalAlignment: Text.AlignHCenter
-                  elide: Text.ElideRight
-                  text: modelData.name
-                  color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 12
-                }
-              }
-            }
-
-            HoverHandler { onHoveredChanged: if (hovered) grid.currentIndex = index }
-            TapHandler { onTapped: root.launch(index) }
-          }
+        LauncherCategories {
+          id: categoryList
+          width: root.categoryListWidth
+          onSelectedIndexChanged: root.showFirstApp()
         }
 
-        Text {
-          anchors.centerIn: parent
-          visible: root.foundApps.length === 0
-          text: Language.text("noAppsFound")
-          color: Theme.dim; font.family: Theme.fontFamily; font.pixelSize: 14
+        Rectangle {
+          width: 1
+          height: parent.height
+          color: Theme.line
+        }
+
+        Item {
+          width: parent.width - categoryList.width - 1 - parent.spacing * 2
+          height: parent.height
+
+          GridView {
+            id: grid
+            anchors.fill: parent
+            cellWidth: width / root.columns
+            cellHeight: root.iconSize + 54
+            model: root.foundApps
+            keyNavigationWraps: true
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            delegate: Item {
+              required property var modelData
+              required property int index
+              readonly property bool selected: index === grid.currentIndex
+              width: grid.cellWidth
+              height: grid.cellHeight
+
+              Rectangle {
+                anchors.fill: parent
+                anchors.margins: 5
+                radius: Theme.launcherCellRadius
+                color: selected ? Theme.hover : "transparent"
+                border.width: selected ? 1 : 0
+                border.color: Theme.line
+
+                Column {
+                  anchors.centerIn: parent
+                  width: parent.width - 12
+                  spacing: 8
+                  IconImage {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    implicitSize: root.iconSize
+                    source: root.iconFor(modelData)
+                  }
+                  Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: modelData.name
+                    color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 12
+                  }
+                }
+              }
+
+              HoverHandler { onHoveredChanged: if (hovered) grid.currentIndex = index }
+              TapHandler { onTapped: root.launch(index) }
+            }
+          }
+
+          Text {
+            anchors.centerIn: parent
+            visible: root.foundApps.length === 0
+            text: Language.text("noAppsFound")
+            color: Theme.dim; font.family: Theme.fontFamily; font.pixelSize: 14
+          }
         }
       }
     }
@@ -176,19 +197,29 @@ PanelWindow {
     return Quickshell.iconPath(entry.icon, "application-x-executable");
   }
 
+  function isInSelectedCategory(entry) {
+    var selectedCategory = categoryList.selectedCategory;
+    return selectedCategory === "allApps" || categoryList.categoryOf(entry) === selectedCategory;
+  }
+
+  function showFirstApp() {
+    grid.currentIndex = 0;
+    grid.positionViewAtBeginning();
+  }
+
   function launch(appIndex) {
     if (appIndex < 0 || appIndex >= foundApps.length) return;
     foundApps[appIndex].execute();
     close();
   }
 
-  // Open on the screen that has the focus, with an empty search
+  // Open on the screen that has the focus, with an empty search and all the apps
   function open() {
     var focusedName = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "";
     screen = Quickshell.screens.find(s => s.name === focusedName) || Quickshell.screens[0];
     search.text = "";
-    grid.currentIndex = 0;
-    grid.positionViewAtBeginning();
+    categoryList.selectedIndex = 0;
+    showFirstApp();
     shown = true;
     search.forceActiveFocus();
   }
