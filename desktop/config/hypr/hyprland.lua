@@ -36,8 +36,8 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
 hl.on("hyprland.start", function()
-    -- Wallpaper
-    hl.exec_cmd("swaybg --image /usr/share/backgrounds/cuckoo/cuckoo-background-1.png --mode fill")
+    -- Wallpaper, the one chosen in the theme (cuckoo-theme points this link to it)
+    hl.exec_cmd("swaybg --image " .. home_directory .. "/.config/cuckoo/theme/wallpaper --mode fill")
     -- Notifications first, then the bar that shows them
     hl.exec_cmd("swaync")
     -- The bar and its popups, all in one

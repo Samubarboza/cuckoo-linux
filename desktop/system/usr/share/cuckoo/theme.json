@@ -10,5 +10,6 @@
   "terminal_font": "IBM Plex Mono",
   "terminal_font_style": "Regular",
   "cursor": "catppuccin-mocha-dark-cursors",
-  "cursor_size": 24
+  "cursor_size": 24,
+  "wallpaper": "/usr/share/backgrounds/cuckoo/cuckoo-background-1.png"
 }
