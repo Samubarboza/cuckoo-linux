@@ -11,7 +11,7 @@ PanelWindow {
   readonly property int panelHeight: 460
   readonly property int sectionListWidth: 180
   // The id names the text in Language.qml
-  readonly property var sections: ["colors", "fonts", "windows", "cursor"]
+  readonly property var sections: ["colors", "fonts", "windows", "cursor", "wallpaper"]
   property bool shown: false
   // The mouse and the arrows move the same selection
   property int selectedIndex: 0
@@ -215,6 +215,14 @@ PanelWindow {
         width: parent.width
         visible: root.selectedSection === "cursor"
         active: root.shown && visible
+      }
+
+      // The file window needs the keyboard, so the panel closes first
+      ThemeWallpaperSection {
+        width: parent.width
+        visible: root.selectedSection === "wallpaper"
+        active: root.shown && visible
+        onBrowsing: root.close()
       }
     }
   }

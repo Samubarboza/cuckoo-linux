@@ -42,6 +42,7 @@ hypridle
 upower
 brightnessctl
 qt6-svg
+zenity
 papirus-icon-theme
 hicolor-icon-theme
 gsettings-desktop-schemas

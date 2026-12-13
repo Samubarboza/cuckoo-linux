@@ -27,6 +27,7 @@ Singleton {
       property int rounding: -1
       property string cursor
       property int cursor_size
+      property string wallpaper
     }
   }
   FileView {
@@ -45,6 +46,7 @@ Singleton {
       property int rounding
       property string cursor
       property int cursor_size
+      property string wallpaper
     }
   }
 
@@ -106,6 +108,9 @@ Singleton {
   // Mouse cursor, from the theme. Hyprland draws it, the theme panel shows it
   readonly property string cursorTheme: chosenTheme.cursor || defaultTheme.cursor
   readonly property int cursorSize: chosenTheme.cursor_size || defaultTheme.cursor_size
+
+  // Wallpaper, from the theme. swaybg draws it, the theme panel shows it
+  readonly property string wallpaper: chosenTheme.wallpaper || defaultTheme.wallpaper
 
   // App launcher
   readonly property int launcherRadius: 18

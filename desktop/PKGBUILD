@@ -14,6 +14,7 @@ depends=('quickshell' 'swaync'                       # the bar with its popups, 
          'brightnessctl'                             # the brightness slider
          'pipewire' 'wireplumber'                    # the sound outputs in the volume popup
          'qt6-svg'                                   # draws the svg app icons
+         'zenity'                                    # the file window to pick any picture as wallpaper
          'papirus-icon-theme' 'hicolor-icon-theme'   # the only icon theme, and its base
          'catppuccin-cursors-mocha'                  # the mouse cursor, from the aur
          'gsettings-desktop-schemas'                 # makes papirus the icon theme of the gtk apps

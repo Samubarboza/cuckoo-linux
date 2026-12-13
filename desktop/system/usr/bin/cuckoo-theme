@@ -13,10 +13,11 @@
 #   cuckoo-theme fonts                 print the fonts and styles that set accepts, as json
 #   cuckoo-theme terminal-fonts        the same, only the monospace fonts
 #   cuckoo-theme cursors               print the cursor themes that set accepts, as json
+#   cuckoo-theme wallpapers            print the wallpapers that set accepts, as json
 
 set -euo pipefail
 
-usage="Usage: cuckoo-theme generate | apply | set <key> <value> [<key> <value>...] | reset | fonts | terminal-fonts | cursors"
+usage="Usage: cuckoo-theme generate | apply | set <key> <value> [<key> <value>...] | reset | fonts | terminal-fonts | cursors | wallpapers"
 
 default_theme_file="/usr/share/cuckoo/theme.json"
 user_config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}"
@@ -465,6 +466,26 @@ list_fonts() {
         })'
 }
 
+# The wallpapers that set accepts, as json: the system ones first, then the pictures of the user.
+# Only the top of the pictures folder, so a big folder never makes the list slow.
+list_wallpapers() {
+  local pictures_dir wallpaper_file
+  pictures_dir="$(xdg-user-dir PICTURES 2>/dev/null || printf '%s' "${HOME}/Pictures")"
+
+  {
+    if [[ -d /usr/share/backgrounds ]]; then
+      find /usr/share/backgrounds -mindepth 1 -maxdepth 2 -type f -print0 | sort -z
+    fi
+    if [[ -d "${pictures_dir}" && "${pictures_dir}" != "${HOME}" ]]; then
+      find "${pictures_dir}" -mindepth 1 -maxdepth 1 -type f -print0 | sort -z
+    fi
+  } | while IFS= read -r -d '' wallpaper_file; do
+    if is_wallpaper "${wallpaper_file}"; then
+      printf '%s\n' "${wallpaper_file}"
+    fi
+  done | jq -R -s -c 'split("\n") | map(select(length > 0))'
+}
+
 # The cursor themes that set accepts, as json, with the name from their index.theme.
 # A theme in a user folder wins over the same theme in the system.
 list_cursors() {
@@ -510,5 +531,6 @@ case "${1:-} $#" in
   "fonts 1") list_fonts ":lang=en" ;;
   "terminal-fonts 1") list_fonts ":spacing=mono:lang=en" ;;
   "cursors 1") list_cursors ;;
+  "wallpapers 1") list_wallpapers ;;
   *) fail "${usage}" ;;
 esac
