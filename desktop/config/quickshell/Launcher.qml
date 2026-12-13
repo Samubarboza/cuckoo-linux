@@ -89,7 +89,7 @@ PanelWindow {
 
             Text {
               visible: !search.text
-              text: "Search..."
+              text: Language.text("searchApps")
               color: Theme.dim; font: search.font
             }
           }
@@ -152,7 +152,7 @@ PanelWindow {
         Text {
           anchors.centerIn: parent
           visible: root.foundApps.length === 0
-          text: "No apps found"
+          text: Language.text("noAppsFound")
           color: Theme.dim; font.family: Theme.fontFamily; font.pixelSize: 14
         }
       }
