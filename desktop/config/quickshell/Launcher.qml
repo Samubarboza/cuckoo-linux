@@ -14,6 +14,8 @@ PanelWindow {
   readonly property int categoryListWidth: 180
   property bool shown: false
   property string query: ""
+  // The keyboard stays in the search box, the arrows move the categories or the grid
+  property bool isCategoryListFocused: false
   readonly property var installedApps: DesktopEntries.applications.values
     .filter(entry => !entry.noDisplay)
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -85,6 +87,7 @@ PanelWindow {
             // The search looks in all the apps
             onTextChanged: {
               root.query = text;
+              root.isCategoryListFocused = false;
               if (text) categoryList.selectedIndex = 0;
               grid.currentIndex = 0;
             }
@@ -133,7 +136,7 @@ PanelWindow {
             delegate: Item {
               required property var modelData
               required property int index
-              readonly property bool selected: index === grid.currentIndex
+              readonly property bool selected: index === grid.currentIndex && !root.isCategoryListFocused
               width: grid.cellWidth
               height: grid.cellHeight
 
@@ -164,7 +167,12 @@ PanelWindow {
                 }
               }
 
-              HoverHandler { onHoveredChanged: if (hovered) grid.currentIndex = index }
+              HoverHandler {
+                onHoveredChanged: if (hovered) {
+                  grid.currentIndex = index;
+                  root.isCategoryListFocused = false;
+                }
+              }
               TapHandler { onTapped: root.launch(index) }
             }
           }
@@ -182,7 +190,26 @@ PanelWindow {
 
   function handleKey(event) {
     if (event.key === Qt.Key_Escape) close();
-    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) launch(grid.currentIndex);
+    else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) isCategoryListFocused = !isCategoryListFocused;
+    else if (isCategoryListFocused) return handleCategoryListKey(event);
+    else return handleGridKey(event);
+    event.accepted = true;
+  }
+
+  // Up and down change the category. Right or Enter go to the grid
+  function handleCategoryListKey(event) {
+    if (event.key === Qt.Key_Up) categoryList.selectPreviousCategory();
+    else if (event.key === Qt.Key_Down) categoryList.selectNextCategory();
+    else if (event.key === Qt.Key_Right || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) isCategoryListFocused = false;
+    else if (event.key !== Qt.Key_Left) return;
+    event.accepted = true;
+  }
+
+  // Left on the first column goes to the categories
+  function handleGridKey(event) {
+    var isOnFirstColumn = grid.count === 0 || grid.currentIndex % columns === 0;
+    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) launch(grid.currentIndex);
+    else if (event.key === Qt.Key_Left && isOnFirstColumn) isCategoryListFocused = true;
     else if (event.key === Qt.Key_Left) grid.moveCurrentIndexLeft();
     else if (event.key === Qt.Key_Right) grid.moveCurrentIndexRight();
     else if (event.key === Qt.Key_Up) grid.moveCurrentIndexUp();
@@ -219,6 +246,7 @@ PanelWindow {
     screen = Quickshell.screens.find(s => s.name === focusedName) || Quickshell.screens[0];
     search.text = "";
     categoryList.selectedIndex = 0;
+    isCategoryListFocused = false;
     showFirstApp();
     shown = true;
     search.forceActiveFocus();

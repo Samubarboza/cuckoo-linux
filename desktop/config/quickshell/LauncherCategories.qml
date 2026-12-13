@@ -58,6 +58,14 @@ Column {
     }
   }
 
+  function selectPreviousCategory() {
+    selectedIndex = (selectedIndex + categories.length - 1) % categories.length;
+  }
+
+  function selectNextCategory() {
+    selectedIndex = (selectedIndex + 1) % categories.length;
+  }
+
   function categoryOf(entry) {
     var matchingCategory = categories.find(category => category.desktopCategories.some(name => entry.categories.includes(name)));
     return matchingCategory ? matchingCategory.name : "utilities";
