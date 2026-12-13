@@ -205,9 +205,16 @@ PanelWindow {
     LauncherAppMenu {
       id: appMenu
       onFavoriteToggled: {
-        favoriteApps.toggleFavorite(entry);
+        root.toggleFavorite(entry);
         close();
       }
+    }
+
+    LauncherToast {
+      id: toast
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: 16
     }
   }
 
@@ -258,7 +265,13 @@ PanelWindow {
 
   function toggleFavoriteAt(appIndex) {
     if (appIndex < 0 || appIndex >= foundApps.length) return;
-    favoriteApps.toggleFavorite(foundApps[appIndex]);
+    toggleFavorite(foundApps[appIndex]);
+  }
+
+  function toggleFavorite(entry) {
+    favoriteApps.toggleFavorite(entry);
+    if (favoriteApps.isFavorite(entry)) toast.show(Language.text("addedToFavorites").arg(entry.name), 0xf04ce);
+    else toast.show(Language.text("removedFromFavorites").arg(entry.name), 0xf04d2);
   }
 
   // The menu opens at the mouse, always inside the card
@@ -294,6 +307,7 @@ PanelWindow {
   function close() {
     shown = false;
     appMenu.close();
+    toast.hide();
   }
   function toggle() {
     if (shown) close();
