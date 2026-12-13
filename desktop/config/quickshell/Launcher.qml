@@ -44,7 +44,10 @@ PanelWindow {
     onCleared: root.close()
   }
 
+  LauncherFavorites { id: favoriteApps }
+
   Rectangle {
+    id: card
     anchors.fill: parent
     radius: Theme.launcherRadius
     color: Theme.card
@@ -174,6 +177,10 @@ PanelWindow {
                 }
               }
               TapHandler { onTapped: root.launch(index) }
+              TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: eventPoint => root.openAppMenu(index, parent.mapToItem(card, eventPoint.position.x, eventPoint.position.y))
+              }
             }
           }
 
@@ -186,10 +193,27 @@ PanelWindow {
         }
       }
     }
+
+    // A click outside the open menu only closes it
+    MouseArea {
+      anchors.fill: parent
+      enabled: appMenu.isOpen
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      onPressed: appMenu.close()
+    }
+
+    LauncherAppMenu {
+      id: appMenu
+      onFavoriteToggled: {
+        favoriteApps.toggleFavorite(entry);
+        close();
+      }
+    }
   }
 
   function handleKey(event) {
-    if (event.key === Qt.Key_Escape) close();
+    if (event.key === Qt.Key_Escape && appMenu.isOpen) appMenu.close();
+    else if (event.key === Qt.Key_Escape) close();
     else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) isCategoryListFocused = !isCategoryListFocused;
     else if (isCategoryListFocused) return handleCategoryListKey(event);
     else return handleGridKey(event);
@@ -209,6 +233,7 @@ PanelWindow {
   function handleGridKey(event) {
     var isOnFirstColumn = grid.count === 0 || grid.currentIndex % columns === 0;
     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) launch(grid.currentIndex);
+    else if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) toggleFavoriteAt(grid.currentIndex);
     else if (event.key === Qt.Key_Left && isOnFirstColumn) isCategoryListFocused = true;
     else if (event.key === Qt.Key_Left) grid.moveCurrentIndexLeft();
     else if (event.key === Qt.Key_Right) grid.moveCurrentIndexRight();
@@ -226,7 +251,22 @@ PanelWindow {
 
   function isInSelectedCategory(entry) {
     var selectedCategory = categoryList.selectedCategory;
-    return selectedCategory === "allApps" || categoryList.categoryOf(entry) === selectedCategory;
+    if (selectedCategory === "allApps") return true;
+    if (selectedCategory === "favorites") return favoriteApps.isFavorite(entry);
+    return categoryList.categoryOf(entry) === selectedCategory;
+  }
+
+  function toggleFavoriteAt(appIndex) {
+    if (appIndex < 0 || appIndex >= foundApps.length) return;
+    favoriteApps.toggleFavorite(foundApps[appIndex]);
+  }
+
+  // The menu opens at the mouse, always inside the card
+  function openAppMenu(appIndex, mousePosition) {
+    var entry = foundApps[appIndex];
+    var menuX = Math.min(mousePosition.x, card.width - appMenu.width - 8);
+    var menuY = Math.min(mousePosition.y, card.height - appMenu.height - 8);
+    appMenu.openAt(entry, favoriteApps.isFavorite(entry), menuX, menuY);
   }
 
   function showFirstApp() {
@@ -253,6 +293,7 @@ PanelWindow {
   }
   function close() {
     shown = false;
+    appMenu.close();
   }
   function toggle() {
     if (shown) close();

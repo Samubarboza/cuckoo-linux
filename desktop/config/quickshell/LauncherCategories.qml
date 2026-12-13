@@ -7,6 +7,7 @@ Column {
 
   readonly property var categories: [
     { name: "allApps", icon: 0xf11d9, desktopCategories: [] },
+    { name: "favorites", icon: 0xf04d2, desktopCategories: [] },
     { name: "development", icon: 0xf0174, desktopCategories: ["Development"] },
     { name: "internet", icon: 0xf059f, desktopCategories: ["Network"] },
     { name: "multimedia", icon: 0xf040d, desktopCategories: ["AudioVideo", "Audio", "Video", "Graphics", "Game"] },
