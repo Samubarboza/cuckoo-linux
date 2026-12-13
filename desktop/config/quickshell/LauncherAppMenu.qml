@@ -44,7 +44,11 @@ Rectangle {
     }
 
     HoverHandler { id: optionHover }
-    TapHandler { onTapped: root.favoriteToggled() }
+    // A MouseArea keeps the click, so the app under the menu does not open
+    MouseArea {
+      anchors.fill: parent
+      onClicked: root.favoriteToggled()
+    }
   }
 
   function openAt(appEntry, isAppFavorite, menuX, menuY) {

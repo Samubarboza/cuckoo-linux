@@ -16,6 +16,7 @@ PanelWindow {
   property string query: ""
   // The keyboard stays in the search box, the arrows move the categories or the grid
   property bool isCategoryListFocused: false
+  property point lastMousePosition: Qt.point(-1, -1)
   readonly property var installedApps: DesktopEntries.applications.values
     .filter(entry => !entry.noDisplay)
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -126,6 +127,8 @@ PanelWindow {
           width: parent.width - categoryList.width - 1 - parent.spacing * 2
           height: parent.height
 
+          HoverHandler { onPointChanged: root.selectAppUnderMouse(point.position) }
+
           GridView {
             id: grid
             anchors.fill: parent
@@ -170,12 +173,6 @@ PanelWindow {
                 }
               }
 
-              HoverHandler {
-                onHoveredChanged: if (hovered) {
-                  grid.currentIndex = index;
-                  root.isCategoryListFocused = false;
-                }
-              }
               TapHandler { onTapped: root.launch(index) }
               TapHandler {
                 acceptedButtons: Qt.RightButton
@@ -280,6 +277,16 @@ PanelWindow {
     var menuX = Math.min(mousePosition.x, card.width - appMenu.width - 8);
     var menuY = Math.min(mousePosition.y, card.height - appMenu.height - 8);
     appMenu.openAt(entry, favoriteApps.isFavorite(entry), menuX, menuY);
+  }
+
+  // When the apps change under a still mouse, Qt reports a hover too. Only a real move selects
+  function selectAppUnderMouse(mousePosition) {
+    if (mousePosition.x === lastMousePosition.x && mousePosition.y === lastMousePosition.y) return;
+    lastMousePosition = mousePosition;
+    var appIndex = grid.indexAt(mousePosition.x + grid.contentX, mousePosition.y + grid.contentY);
+    if (appIndex < 0) return;
+    grid.currentIndex = appIndex;
+    isCategoryListFocused = false;
   }
 
   function showFirstApp() {
